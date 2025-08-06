@@ -10,6 +10,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<LoadHomeData>(_onLoadHomeData);
     on<UpdateDailyGoals>(_onUpdateDailyGoals);
     on<AddStudyLog>(_onAddStudyLog);
+    on<AddPracticeTest>(_onAddPracticeTest);
   }
 
   // Ana sayfa verilerini yükleme işleyicisi
@@ -26,14 +27,22 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final dailyStudyHoursTarget = dailyGoals?['study_hours_target']?.toDouble() ?? 6.0;
       final dailyQuestionsSolvedTarget = dailyGoals?['questions_target']?.toDouble() ?? 300.0;
 
-      // Bugünkü çalışma kayıtlarını al
-      final dailyLogs = userId != null ? await SupabaseService.getStudyLogs(userId) : [];
-      
-      // Günlük istatistikleri hesapla
+      // Tüm çalışma kayıtlarını al
+      final allLogs = userId != null ? await SupabaseService.getStudyLogs(userId) : [];
+
+      // Günlük istatistikleri hesapla (sadece bugünün logları)
+      final today = DateTime.now();
+      final dailyLogs = allLogs.where((log) {
+        // created_at alanının null olup olmadığını kontrol et
+        if (log['created_at'] == null) return false;
+        final logDate = DateTime.parse(log['created_at']);
+        return logDate.year == today.year && logDate.month == today.month && logDate.day == today.day;
+      }).toList();
+
       double dailyStudyHours = 0.0;
       double dailyQuestionsSolved = 0.0;
       double dailyCorrectAnswers = 0.0;
-      
+
       if (dailyLogs.isNotEmpty) {
         for (final log in dailyLogs) {
           dailyStudyHours += log['study_hours']?.toDouble() ?? 0;
@@ -41,14 +50,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           dailyCorrectAnswers += log['correct_answers']?.toInt() ?? 0;
         }
       }
-      
+
       // Başarı oranını hesapla
       final dailySuccessRate = dailyQuestionsSolved > 0
           ? ((dailyCorrectAnswers / dailyQuestionsSolved) * 100)
           : 0.0;
-
-      // Toplam çalışma kayıtlarını al
-      final allLogs = userId != null ? await SupabaseService.getStudyLogs(userId) : [];
       
       // Genel istatistikleri hesapla
       double totalStudyHours = 0.0;
@@ -191,6 +197,81 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       }
     } catch (e) {
       emit(HomeError(message: 'Çalışma kaydı eklenirken hata: $e'));
+    }
+  }
+  
+  // Deneme sınavı ekleme işleyicisi
+  Future<void> _onAddPracticeTest(AddPracticeTest event, Emitter<HomeState> emit) async {
+    try {
+      // Mevcut durumu al
+      if (state is HomeLoaded) {
+        final currentState = state as HomeLoaded;
+        
+        // Deneme sınavı kaydı ekle
+        final userId = _supabaseService.getCurrentUserId();
+        if (userId != null) {
+          await SupabaseService.addStudyLog({
+            'user_id': userId,
+            'subject': event.subject,
+            'study_hours': event.duration,
+            'questions_solved': event.totalQuestions,
+            'correct_answers': event.correctAnswers,
+            'is_practice_test': true, // Deneme sınavı kaydı
+            'date': DateTime.now().toIso8601String(),
+          });
+        }
+        
+        // Başarı oranını hesapla
+        final successRate = event.totalQuestions > 0
+            ? ((event.correctAnswers / event.totalQuestions) * 100)
+            : 0.0;
+        
+        // Günlük istatistikleri güncelle
+        final newDailyStudyHours = currentState.dailyStudyHours + event.duration;
+        final newDailyQuestionsSolved = currentState.dailyQuestionsSolved + event.totalQuestions;
+        
+        // Yeni günlük başarı oranını hesapla (ağırlıklı ortalama)
+        final totalOldQuestions = currentState.dailyQuestionsSolved;
+        final totalNewQuestions = totalOldQuestions + event.totalQuestions;
+        
+        double newDailySuccessRate = currentState.dailySuccessRate;
+        if (totalNewQuestions > 0) {
+          final oldSuccessWeight = totalOldQuestions / totalNewQuestions;
+          final newSuccessWeight = event.totalQuestions / totalNewQuestions;
+          newDailySuccessRate = (currentState.dailySuccessRate * oldSuccessWeight + 
+                               successRate * newSuccessWeight);
+        }
+        
+        // Genel istatistikleri güncelle
+        final newTotalStudyHours = currentState.totalStudyHours + event.duration;
+        final newTotalQuestionsSolved = currentState.totalQuestionsSolved + event.totalQuestions;
+        final newTotalPracticeTests = currentState.totalPracticeTests + 1.0;
+        
+        // Yeni genel başarı oranını hesapla (ağırlıklı ortalama)
+        final totalOldTotalQuestions = currentState.totalQuestionsSolved;
+        final totalNewTotalQuestions = totalOldTotalQuestions + event.totalQuestions;
+        
+        double newOverallSuccessRate = currentState.overallSuccessRate;
+        if (totalNewTotalQuestions > 0) {
+          final oldSuccessWeight = totalOldTotalQuestions / totalNewTotalQuestions;
+          final newSuccessWeight = event.totalQuestions / totalNewTotalQuestions;
+          newOverallSuccessRate = (currentState.overallSuccessRate * oldSuccessWeight + 
+                                 successRate * newSuccessWeight);
+        }
+        
+        // Durumu güncelle
+        emit(currentState.copyWith(
+          dailyStudyHours: newDailyStudyHours,
+          dailyQuestionsSolved: newDailyQuestionsSolved,
+          dailySuccessRate: newDailySuccessRate,
+          totalStudyHours: newTotalStudyHours,
+          totalQuestionsSolved: newTotalQuestionsSolved,
+          overallSuccessRate: newOverallSuccessRate,
+          totalPracticeTests: newTotalPracticeTests,
+        ));
+      }
+    } catch (e) {
+      emit(HomeError(message: 'Deneme sınavı eklenirken hata: $e'));
     }
   }
 }

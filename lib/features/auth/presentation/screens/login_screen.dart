@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:exam_guide/core/constants/app_constants.dart';
 import 'package:exam_guide/core/theme/app_theme.dart';
 import 'package:exam_guide/features/auth/presentation/screens/register_screen.dart';
+import 'package:exam_guide/features/auth/presentation/screens/email_verification_screen.dart';
 import 'package:exam_guide/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exam_guide/features/auth/presentation/bloc/auth_event.dart';
 import 'package:exam_guide/features/auth/presentation/bloc/auth_state.dart';
@@ -71,9 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => AuthBloc(),
-      child: BlocConsumer<AuthBloc, AuthState>(
+    return BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state is AuthLoading) {
             setState(() {
@@ -86,6 +85,22 @@ class _LoginScreenState extends State<LoginScreen> {
             // Giriş başarılı, ana sayfaya yönlendir
             Navigator.of(context).pushReplacement(
               MaterialPageRoute(builder: (context) => const HomeScreen()),
+            );
+          } else if (state is VerificationCodeSent) {
+            setState(() {
+              _isLoading = false;
+            });
+            // E-posta doğrulama gerekiyor, doğrulama ekranına yönlendir
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(
+                builder: (context) => BlocProvider.value(
+                  value: context.read<AuthBloc>(),
+                  child: EmailVerificationScreen(
+                    email: _emailController.text.trim(),
+                    verificationCode: state.code,
+                  ),
+                ),
+              ),
             );
           } else if (state is AuthFailure) {
             setState(() {
@@ -196,7 +211,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (context) => const RegisterScreen(),
+                                  builder: (context) => BlocProvider.value(
+                                    value: context.read<AuthBloc>(),
+                                    child: const RegisterScreen(),
+                                  ),
                                 ),
                               );
                             },
@@ -211,7 +229,6 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
         },
-      ),
-    );
+      );
   }
 }

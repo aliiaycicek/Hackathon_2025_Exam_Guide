@@ -20,15 +20,20 @@ class ResourcesLoaded extends ResourcesState {
   final List<Map<String, dynamic>> subjectProgress;
   final List<Map<String, dynamic>> bookRecommendations;
   final bool isLoadingRecommendations;
+  final String? userExamType;
+  final String? userAytField;
 
-  const ResourcesLoaded({
+    const ResourcesLoaded({
     required this.motivationalQuote,
     required this.studyTip,
     required this.subjectProgress,
     required this.bookRecommendations,
     this.isLoadingRecommendations = false,
+    this.userExamType,
+    this.userAytField,
   });
 
+  @override
   @override
   List<Object?> get props => [
         motivationalQuote,
@@ -36,6 +41,8 @@ class ResourcesLoaded extends ResourcesState {
         subjectProgress,
         bookRecommendations,
         isLoadingRecommendations,
+        userExamType,
+        userAytField,
       ];
 
   // Yeni değerlerle güncelleme
@@ -45,6 +52,8 @@ class ResourcesLoaded extends ResourcesState {
     List<Map<String, dynamic>>? subjectProgress,
     List<Map<String, dynamic>>? bookRecommendations,
     bool? isLoadingRecommendations,
+    String? userExamType,
+    String? userAytField,
   }) {
     return ResourcesLoaded(
       motivationalQuote: motivationalQuote ?? this.motivationalQuote,
@@ -52,6 +61,8 @@ class ResourcesLoaded extends ResourcesState {
       subjectProgress: subjectProgress ?? this.subjectProgress,
       bookRecommendations: bookRecommendations ?? this.bookRecommendations,
       isLoadingRecommendations: isLoadingRecommendations ?? this.isLoadingRecommendations,
+      userExamType: userExamType ?? this.userExamType,
+      userAytField: userAytField ?? this.userAytField,
     );
   }
 }

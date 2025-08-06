@@ -5,7 +5,7 @@ import 'package:exam_guide/core/theme/app_theme.dart';
 import 'package:exam_guide/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exam_guide/features/auth/presentation/bloc/auth_event.dart';
 import 'package:exam_guide/features/auth/presentation/bloc/auth_state.dart';
-import 'package:exam_guide/features/auth/presentation/screens/onboarding_screen.dart';
+import 'package:exam_guide/features/auth/presentation/screens/email_verification_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -95,22 +95,45 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => AuthBloc(),
-      child: BlocConsumer<AuthBloc, AuthState>(
+    return BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state is AuthLoading) {
             setState(() {
               _isLoading = true;
             });
+          } else if (state is VerificationCodeSent) {
+            setState(() {
+              _isLoading = false;
+            });
+            
+            // Başarı mesajını göster
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Kayıt başarılı. Lütfen e-posta adresinizi doğrulayın.')),
+            );
+            
+            // Kayıt başarılı, e-posta doğrulama ekranına yönlendir
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(
+                builder: (context) => BlocProvider.value(
+                  value: context.read<AuthBloc>(),
+                  child: EmailVerificationScreen(
+                    email: _emailController.text.trim(),
+                    verificationCode: state.code,
+                  ),
+                ),
+              ),
+            );
           } else if (state is AuthSuccess) {
             setState(() {
               _isLoading = false;
             });
-            // Kayıt başarılı, onboarding ekranına yönlendir
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (context) => const OnboardingScreen()),
-            );
+            
+            // Başarı mesajını göster (eğer varsa)
+            if (state.message != null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(state.message!)),
+              );
+            }
           } else if (state is AuthFailure) {
             setState(() {
               _isLoading = false;
@@ -249,7 +272,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           );
         },
-      ),
-    );
+      );
   }
 }

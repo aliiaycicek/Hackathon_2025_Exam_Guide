@@ -20,19 +20,42 @@ class AppConstants {
     'Karma'
   ];
   
-  // Ders Listesi
-  static const List<String> subjects = [
-    'Matematik',
-    'Fizik',
-    'Kimya',
-    'Biyoloji',
+  // YKS Alanları
+  static const List<String> aytFields = ['Sayısal', 'Sözel', 'Eşit Ağırlık', 'Dil'];
+
+  // YKS Dersleri
+  static const List<String> tybSubjects = [
     'Türkçe',
-    'Tarih',
-    'Coğrafya',
-    'Felsefe',
-    'Din Kültürü',
-    'İngilizce'
+    'Sosyal Bilimler',
+    'Temel Matematik',
+    'Fen Bilimleri'
   ];
+
+  static const Map<String, List<String>> aytSubjects = {
+    'Sayısal': ['Matematik', 'Fizik', 'Kimya', 'Biyoloji'],
+    'Sözel': [
+      'Türk Dili ve Edebiyatı-Sosyal Bilimler-1',
+      'Sosyal Bilimler-2'
+    ],
+    'Eşit Ağırlık': ['Türk Dili ve Edebiyatı-Sosyal Bilimler-1', 'Matematik'],
+    'Dil': ['Yabancı Dil']
+  };
+
+  static const Map<String, int> yksQuestionCounts = {
+    // TYT
+    'Türkçe': 40,
+    'Sosyal Bilimler': 20,
+    'Temel Matematik': 40,
+    'Fen Bilimleri': 20,
+    // AYT
+    'Matematik': 40,
+    'Fizik': 14,
+    'Kimya': 13,
+    'Biyoloji': 13,
+    'Türk Dili ve Edebiyatı-Sosyal Bilimler-1': 40,
+    'Sosyal Bilimler-2': 40,
+    'Yabancı Dil': 80,
+  };
   
   // Motivasyon Mesajları
   static const List<String> motivationalQuotes = [
@@ -76,7 +99,6 @@ class AppConstants {
   static const String userNameKey = 'user_name';
   static const String userEmailKey = 'user_email';
   static const String examTypeKey = 'exam_type';
-  static const String onboardingCompletedKey = 'onboarding_completed';
   static const String prefOnboardingCompleted = 'onboarding_completed';
   static const String darkModeKey = 'dark_mode';
 }

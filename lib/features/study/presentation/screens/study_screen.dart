@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:exam_guide/core/constants/app_constants.dart';
 import 'package:exam_guide/core/theme/app_theme.dart';
 import 'package:exam_guide/features/study/presentation/bloc/study_bloc.dart';
 import 'package:exam_guide/features/study/presentation/bloc/study_event.dart';
@@ -47,6 +46,9 @@ class _StudyScreenState extends State<StudyScreen> {
         ? state.topics
         : state.topics.where((topic) => topic['subject'] == _selectedSubject).toList();
 
+    // Konulardan ders listesini çıkar
+    final subjects = state.topics.map((t) => t['subject'] as String).toSet().toList();
+
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,7 +92,7 @@ class _StudyScreenState extends State<StudyScreen> {
                   },
                 ),
                 // Diğer ders filtreleri
-                ...AppConstants.subjects.map((subject) {
+                ...subjects.map((subject) {
                   return SubjectFilterChip(
                     label: subject,
                     isSelected: _selectedSubject == subject,

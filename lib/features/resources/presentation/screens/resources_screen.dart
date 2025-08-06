@@ -82,7 +82,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 ),
                 ElevatedButton.icon(
                   onPressed: () {
-                    _showAddProgressBottomSheet(context);
+                    // state'in ResourcesLoaded olduğundan emin ol
+                    final currentState = context.read<ResourcesBloc>().state;
+                    if (currentState is ResourcesLoaded) {
+                      _showAddProgressBottomSheet(context, currentState);
+                    }
                   },
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Yeni İlerleme Ekle'),
@@ -193,8 +197,28 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   // İlerleme Ekleme Bottom Sheet
-  void _showAddProgressBottomSheet(BuildContext context) {
-    String selectedSubject = AppConstants.subjects.first;
+  void _showAddProgressBottomSheet(BuildContext context, ResourcesLoaded state) {
+    // Kullanıcının sınav türüne ve alanına göre ders listesini belirle
+    List<String> userSubjects = [];
+    if (state.userExamType == 'YKS') {
+      userSubjects.addAll(AppConstants.tybSubjects);
+      if (state.userAytField != null && AppConstants.aytSubjects.containsKey(state.userAytField)) {
+        userSubjects.addAll(AppConstants.aytSubjects[state.userAytField]!);
+      }
+    } else {
+      // Diğer sınav türleri için genel dersler (varsa)
+      // Şimdilik YKS'ye odaklanıyoruz
+    }
+
+    if (userSubjects.isEmpty) {
+      // Eğer gösterilecek ders yoksa, kullanıcıya bilgi ver
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lütfen profil ayarlarınızdan sınav türünüzü ve alanınızı kontrol edin.')),
+      );
+      return;
+    }
+
+    String selectedSubject = userSubjects.first;
     double currentNet = 0.0;
     double targetNet = 0.0;
 
@@ -229,7 +253,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                   labelText: 'Ders',
                   border: OutlineInputBorder(),
                 ),
-                items: AppConstants.subjects
+                items: userSubjects
                     .map((subject) => DropdownMenuItem(
                           value: subject,
                           child: Text(subject),

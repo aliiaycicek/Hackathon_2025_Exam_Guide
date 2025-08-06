@@ -42,3 +42,27 @@ class LogoutRequested extends AuthEvent {}
 
 // Oturum durumu kontrolü olayı
 class CheckAuthStatus extends AuthEvent {}
+
+// E-posta doğrulama kodu gönderme olayı
+class SendVerificationCode extends AuthEvent {
+  final String email;
+
+  const SendVerificationCode({required this.email});
+
+  @override
+  List<Object?> get props => [email];
+}
+
+// E-posta doğrulama kodu kontrol olayı
+class VerifyEmailCode extends AuthEvent {
+  final String email;
+  final String code;
+
+  const VerifyEmailCode({
+    required this.email,
+    required this.code,
+  });
+
+  @override
+  List<Object?> get props => [email, code];
+}

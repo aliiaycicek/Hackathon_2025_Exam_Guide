@@ -1,5 +1,6 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:math';
 
 class SupabaseService {
   static SupabaseClient? _client;
@@ -25,12 +26,82 @@ class SupabaseService {
   
   // Mevcut kullanıcı ID'sini alma
   String? getCurrentUserId() {
-    return client.auth.currentUser?.id;
+    try {
+      final user = client.auth.currentUser;
+      if (user != null) {
+        return user.id;
+      }
+      return null;
+    } catch (e) {
+      print('getCurrentUserId hatası: $e');
+      return null;
+    }
   }
   
   // Mevcut kullanıcı e-postasını alma
   Future<String?> getUserEmail() async {
     return client.auth.currentUser?.email;
+  }
+  
+  // E-posta doğrulama durumunu kontrol etme
+  bool isEmailVerified() {
+    return client.auth.currentUser?.emailConfirmedAt != null;
+  }
+  
+  // E-posta doğrulama kodu oluşturma
+  static Future<String?> createVerificationCode(String email, {String? userId}) async {
+    try {
+      final currentUserId = userId ?? client.auth.currentUser?.id;
+      print('createVerificationCode - userId: $currentUserId, email: $email');
+      if (currentUserId == null) {
+        print('createVerificationCode - userId null, null döndürülüyor');
+        return null;
+      }
+
+      final response = await client.rpc(
+        'create_verification_code',
+        params: {
+          'user_uuid': currentUserId,
+          'user_email': email,
+        },
+      );
+      
+      print('createVerificationCode - RPC response: $response');
+      final result = response as String?;
+      print('createVerificationCode - Final result: $result');
+      return result;
+    } catch (e) {
+      print('Doğrulama kodu oluşturma hatası: $e');
+      return null;
+    }
+  }
+  
+  // E-posta doğrulama kodunu kontrol etme
+  static Future<bool> verifyEmailCode(String email, String code, {String? userId}) async {
+    try {
+      final currentUserId = userId ?? client.auth.currentUser?.id;
+      print('verifyEmailCode - userId: $currentUserId, email: $email, code: $code');
+      if (currentUserId == null) {
+        print('verifyEmailCode - userId null, false döndürülüyor');
+        return false;
+      }
+
+      final response = await client.rpc(
+        'verify_email_code',
+        params: {
+          'user_uuid': currentUserId,
+          'verification_code': code,
+        },
+      );
+      
+      print('verifyEmailCode - RPC response: $response');
+      final result = response == true;
+      print('verifyEmailCode - Final result: $result');
+      return result;
+    } catch (e) {
+      print('E-posta doğrulama hatası: $e');
+      return false;
+    }
   }
 
   // Supabase istemcisini alma
@@ -45,7 +116,15 @@ class SupabaseService {
   static User? get currentUser => _client?.auth.currentUser;
 
   // Kullanıcı oturumunu kontrol etme
-  static bool get isAuthenticated => currentUser != null;
+  static bool get isAuthenticated {
+    try {
+      final user = currentUser;
+      return user != null && user.emailConfirmedAt != null;
+    } catch (e) {
+      print('isAuthenticated kontrol hatası: $e');
+      return false;
+    }
+  }
 
   // Kullanıcı kaydı
   static Future<AuthResponse> signUp({

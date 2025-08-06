@@ -28,6 +28,11 @@ class ResourcesBloc extends Bloc<ResourcesEvent, ResourcesState> {
       final userId = _supabaseService.getCurrentUserId();
       final subjectProgress = userId != null ? await SupabaseService.getSubjectProgress(userId) : [];
 
+      // Kullanıcı profilini al
+      final userProfile = userId != null ? await _supabaseService.getCurrentUserProfile() : null;
+      final userExamType = userProfile?['exam_type'] as String?;
+      final userAytField = userProfile?['ayt_field'] as String?;
+
       // Kitap önerilerini al
       final bookRecommendations = await _getBookRecommendations();
 
@@ -36,6 +41,8 @@ class ResourcesBloc extends Bloc<ResourcesEvent, ResourcesState> {
         studyTip: studyTip,
         subjectProgress: List<Map<String, dynamic>>.from(subjectProgress),
         bookRecommendations: bookRecommendations,
+        userExamType: userExamType,
+        userAytField: userAytField,
       ));
     } catch (e) {
       emit(ResourcesError(message: 'Veriler yüklenirken hata: $e'));

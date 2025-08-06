@@ -41,3 +41,21 @@ class AddStudyLog extends HomeEvent {
   @override
   List<Object?> get props => [subject, studyHours, questionsSolved, correctAnswers];
 }
+
+// Deneme sınavı kaydı ekleme olayı
+class AddPracticeTest extends HomeEvent {
+  final String subject;
+  final double duration; // Saat cinsinden süre
+  final double totalQuestions;
+  final double correctAnswers;
+
+  const AddPracticeTest({
+    required this.subject,
+    required this.duration,
+    required this.totalQuestions,
+    required this.correctAnswers,
+  });
+
+  @override
+  List<Object?> get props => [subject, duration, totalQuestions, correctAnswers];
+}

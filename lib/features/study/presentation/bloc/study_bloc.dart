@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:exam_guide/core/constants/app_constants.dart';
 import 'package:exam_guide/core/network/supabase_service.dart';
 import 'package:exam_guide/core/network/gemini_service.dart';
 import 'package:exam_guide/features/study/presentation/bloc/study_event.dart';
@@ -231,15 +230,9 @@ class StudyBloc extends Bloc<StudyEvent, StudyState> {
           }
         });
       } else {
-        // Diğer sınav tipleri için varsayılan konular
-        for (final subject in AppConstants.subjects) {
-          topics.add({
-            'subject': subject,
-            'topic': 'Genel Konular',
-            'difficulty': _getRandomDifficulty(),
-            'question_count': _getRandomQuestionCount(),
-          });
-        }
+        // Desteklenmeyen sınav tipi
+        emit(const StudyError(message: 'Bu sınav tipi için henüz konu listesi mevcut değil.'));
+        return;
       }
 
       // Eğer belirli bir ders seçilmişse, konuları filtrele

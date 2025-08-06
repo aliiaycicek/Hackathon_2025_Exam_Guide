@@ -21,16 +21,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Kullanıcı bilgileri
   String _userName = '';
   String _selectedExamType = AppConstants.examTypes.first;
+  String? _selectedAytField;
   String _targetUniversity = '';
   String _targetDepartment = '';
-  DateTime _examDate = DateTime.now().add(const Duration(days: 180)); // 6 ay sonrası
-  double _mathNetScore = 0.0;
+  DateTime _examDate = DateTime.now().add(const Duration(days: 180));
+  final Map<String, double> _tytNetScores = {};
+  final Map<String, double> _aytNetScores = {};
   String _learningStyle = AppConstants.learningStyles.first;
 
   @override
   void initState() {
     super.initState();
     _loadUserName();
+    // Başlangıçta net skorlarını sıfırla
+    for (var subject in AppConstants.tybSubjects) {
+      _tytNetScores[subject] = 0.0;
+    }
+    AppConstants.aytSubjects.forEach((field, subjects) {
+      for (var subject in subjects) {
+        _aytNetScores[subject] = 0.0;
+      }
+    });
   }
 
   @override
@@ -39,7 +50,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  // Kullanıcı adını yükle
   Future<void> _loadUserName() async {
     try {
       final profile = await _supabaseService.getCurrentUserProfile();
@@ -53,31 +63,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  // Profil bilgilerini kaydet
   Future<void> _saveProfileData() async {
     setState(() {
       _isLoading = true;
     });
 
     try {
-      // Supabase'e profil bilgilerini kaydet
       final userId = _supabaseService.getCurrentUserId();
       if (userId != null) {
         await _supabaseService.updateUserProfile(userId, {
-        'exam_type': _selectedExamType,
-        'target_university': _targetUniversity,
-        'target_department': _targetDepartment,
-        'exam_date': _examDate.toIso8601String(),
-        'math_net_score': _mathNetScore,
-        'learning_style': _learningStyle,
-      });
+          'exam_type': _selectedExamType,
+          'ayt_field': _selectedAytField,
+          'target_university': _targetUniversity,
+          'target_department': _targetDepartment,
+          'exam_date': _examDate.toIso8601String(),
+          'tyt_net_scores': _tytNetScores,
+          'ayt_net_scores': _aytNetScores,
+          'learning_style': _learningStyle,
+          'onboarding_completed': true,
+        });
       }
 
-      // Onboarding tamamlandı olarak işaretle
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(AppConstants.prefOnboardingCompleted, true);
 
-      // Ana sayfaya yönlendir
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (context) => const HomeScreen()),
@@ -98,9 +107,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  // Sonraki sayfaya geç
   void _nextPage() {
-    if (_currentPage < 2) {
+    if (_selectedExamType == 'YKS' && _currentPage == 1 && _selectedAytField == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lütfen AYT alanınızı seçin.')),
+      );
+      return;
+    }
+
+    int totalPages = _calculateTotalPages();
+    if (_currentPage < totalPages - 1) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
@@ -110,7 +126,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  // Önceki sayfaya dön
   void _previousPage() {
     _pageController.previousPage(
       duration: const Duration(milliseconds: 300),
@@ -118,24 +133,56 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  int _calculateTotalPages() {
+    if (_selectedExamType == 'YKS') {
+      if (_selectedAytField != null) {
+        return 5; // Hoşgeldin, Alan, TYT, AYT, Hedef
+      }
+      return 2; // Hoşgeldin, Alan
+    }
+    return 3; // Hoşgeldin, Hedef, Öğrenme Stili (Diğer sınavlar için)
+  }
+
+  List<Widget> _buildPages() {
+    List<Widget> pages = [];
+    pages.add(_buildWelcomeAndExamSelection());
+
+    if (_selectedExamType == 'YKS') {
+      pages.add(_buildAytFieldSelection());
+      if (_selectedAytField != null) {
+        pages.add(_buildNetScoreInputPage('TYT', AppConstants.tybSubjects, _tytNetScores));
+        pages.add(_buildNetScoreInputPage('AYT', AppConstants.aytSubjects[_selectedAytField]!, _aytNetScores));
+        pages.add(_buildTargetAndLearningStyle());
+      }
+    } else {
+      // Diğer sınavlar için basit akış
+      pages.add(_buildTargetAndLearningStyle());
+      pages.add(_buildLearningStyleSelectionOnly());
+    }
+    return pages;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final totalPages = _calculateTotalPages();
+    final pages = _buildPages();
+
     return Scaffold(
       backgroundColor: AppTheme.backgroundColor,
       appBar: AppBar(
         title: const Text('Profil Kurulumu'),
         backgroundColor: Colors.transparent,
         elevation: 0,
+        automaticallyImplyLeading: false,
       ),
       body: SafeArea(
         child: Column(
           children: [
-            // İlerleme göstergesi
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
               child: Row(
                 children: List.generate(
-                  3,
+                  totalPages,
                   (index) => Expanded(
                     child: Container(
                       height: 4,
@@ -151,7 +198,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
             ),
-            // Sayfa içeriği
             Expanded(
               child: PageView(
                 controller: _pageController,
@@ -161,40 +207,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   });
                 },
                 physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _buildWelcomeAndExamSelection(),
-                  _buildTargetSelection(),
-                  _buildLevelAndStyleSelection(),
-                ],
+                children: pages,
               ),
             ),
-            // Navigasyon butonları
             Padding(
               padding: const EdgeInsets.all(24.0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Geri butonu
                   _currentPage > 0
                       ? TextButton(
                           onPressed: _previousPage,
                           child: const Text('Geri'),
                         )
                       : const SizedBox(width: 80),
-                  // İleri/Tamamla butonu
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _nextPage,
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : Text(_currentPage < 2 ? 'İleri' : 'Tamamla'),
+                  SizedBox(
+                    width: 120,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _nextPage,
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : Text(_currentPage < totalPages - 1
+                              ? 'İleri'
+                              : 'Tamamla'),
+                    ),
                   ),
                 ],
               ),
@@ -205,7 +249,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  // Adım 1: Hoş Geldin & Sınav Seçimi
   Widget _buildWelcomeAndExamSelection() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
@@ -222,7 +265,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             style: AppTheme.subheadingStyle,
           ),
           const SizedBox(height: 16),
-          // Sınav seçimi dropdown
           DropdownButtonFormField<String>(
             value: _selectedExamType,
             decoration: const InputDecoration(
@@ -239,6 +281,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               if (value != null) {
                 setState(() {
                   _selectedExamType = value;
+                  _selectedAytField = null; // Sınav değişince AYT alanını sıfırla
+                  _currentPage = 0; // Sayfayı başa al
+                  _pageController.jumpToPage(0);
                 });
               }
             },
@@ -248,139 +293,190 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  // Adım 2: Hedef Belirleme
-  Widget _buildTargetSelection() {
+  Widget _buildAytFieldSelection() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Hedefin nedir?',
+            'Alanını seç',
             style: AppTheme.headingStyle,
           ),
-          const SizedBox(height: 24),
-          // Hedef Üniversite
-          TextFormField(
-            decoration: const InputDecoration(
-              labelText: 'Hedef Üniversite',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (value) {
-              setState(() {
-                _targetUniversity = value;
-              });
-            },
-          ),
           const SizedBox(height: 16),
-          // Hedef Bölüm
-          TextFormField(
-            decoration: const InputDecoration(
-              labelText: 'Hedef Bölüm',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (value) {
-              setState(() {
-                _targetDepartment = value;
-              });
-            },
-          ),
-          const SizedBox(height: 16),
-          // Sınav Tarihi
-          InkWell(
-            onTap: () async {
-              final DateTime? picked = await showDatePicker(
-                context: context,
-                initialDate: _examDate,
-                firstDate: DateTime.now(),
-                lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-              );
-              if (picked != null && picked != _examDate) {
-                setState(() {
-                  _examDate = picked;
-                });
-              }
-            },
-            child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Sınav Tarihi',
-                border: OutlineInputBorder(),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '${_examDate.day}/${_examDate.month}/${_examDate.year}',
-                  ),
-                  const Icon(Icons.calendar_today),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Adım 3: Seviye ve Stil Belirleme
-  Widget _buildLevelAndStyleSelection() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
           const Text(
-            'Sana en uygun planı oluşturmamız için...',
-            style: AppTheme.headingStyle,
-          ),
-          const SizedBox(height: 24),
-          // Matematik Net
-          const Text(
-            'Genel TYT Matematik netin nedir?',
+            'AYT için hangi alandan hazırlanıyorsun?',
             style: AppTheme.subheadingStyle,
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            value: _selectedAytField,
+            decoration: const InputDecoration(
+              labelText: 'AYT Alanı',
+              border: OutlineInputBorder(),
+            ),
+            hint: const Text('Alan seçin'),
+            items: AppConstants.aytFields
+                .map((field) => DropdownMenuItem(
+                      value: field,
+                      child: Text(field),
+                    ))
+                .toList(),
+            onChanged: (value) {
+              setState(() {
+                _selectedAytField = value;
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNetScoreInputPage(String title, List<String> subjects, Map<String, double> netScoresMap) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$title Ortalama Netlerin',
+            style: AppTheme.headingStyle,
           ),
           const SizedBox(height: 8),
-          Slider(
-            value: _mathNetScore,
-            min: 0,
-            max: 40,
-            divisions: 40,
-            label: _mathNetScore.toStringAsFixed(1),
-            onChanged: (value) {
-              setState(() {
-                _mathNetScore = value;
-              });
-            },
-          ),
-          Text(
-            '${_mathNetScore.toStringAsFixed(1)} / 40',
+          const Text(
+            'Denemelerdeki ortalama netlerini girerek başla. Bu bilgiyi daha sonra güncelleyebilirsin.',
             style: AppTheme.bodyStyle,
-            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
-          // Öğrenme Stili
+          ...subjects.map((subject) {
+            final questionCount = AppConstants.yksQuestionCounts[subject] ?? 0;
+            return _buildNetSlider(
+              subject,
+              questionCount,
+              netScoresMap,
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNetSlider(String subject, int maxNet, Map<String, double> netScoresMap) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(subject, style: AppTheme.subheadingStyle),
+        Slider(
+          value: netScoresMap[subject] ?? 0.0,
+          min: 0,
+          max: maxNet.toDouble(),
+          divisions: maxNet * 4, // 0.25'lik artışlar için
+          label: (netScoresMap[subject] ?? 0.0).toStringAsFixed(2),
+          onChanged: (value) {
+            setState(() {
+              // Değeri 0.25'in katlarına yuvarla
+              netScoresMap[subject] = (value * 4).round() / 4;
+            });
+          },
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            '${(netScoresMap[subject] ?? 0.0).toStringAsFixed(2)} / $maxNet',
+            style: AppTheme.bodyStyle,
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  Widget _buildTargetAndLearningStyle() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           const Text(
-            'Nasıl öğrenmeyi seversin?',
+            'Hedeflerin ve Öğrenme Stilin',
+            style: AppTheme.headingStyle,
+          ),
+          const SizedBox(height: 24),
+          TextFormField(
+            decoration: const InputDecoration(
+              labelText: 'Hedef Üniversite (İsteğe bağlı)',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (value) {
+              _targetUniversity = value;
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            decoration: const InputDecoration(
+              labelText: 'Hedef Bölüm (İsteğe bağlı)',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (value) {
+              _targetDepartment = value;
+            },
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'Sana en uygun öğrenme stilini seç.',
             style: AppTheme.subheadingStyle,
           ),
           const SizedBox(height: 16),
-          // Öğrenme stili seçimi
-          Column(
-            children: AppConstants.learningStyles.map((style) {
-              return RadioListTile<String>(
-                title: Text(style),
-                value: style,
-                groupValue: _learningStyle,
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _learningStyle = value;
-                    });
-                  }
-                },
-              );
-            }).toList(),
+          ...AppConstants.learningStyles.map((style) {
+            return RadioListTile<String>(
+              title: Text(style),
+              value: style,
+              groupValue: _learningStyle,
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _learningStyle = value;
+                  });
+                }
+              },
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLearningStyleSelectionOnly() {
+     return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Nasıl öğrenirsin?',
+            style: AppTheme.headingStyle,
           ),
+          const SizedBox(height: 24),
+          const Text(
+            'Sana en uygun öğrenme stilini seç.',
+            style: AppTheme.subheadingStyle,
+          ),
+          const SizedBox(height: 16),
+          ...AppConstants.learningStyles.map((style) {
+            return RadioListTile<String>(
+              title: Text(style),
+              value: style,
+              groupValue: _learningStyle,
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _learningStyle = value;
+                  });
+                }
+              },
+            );
+          }),
         ],
       ),
     );
